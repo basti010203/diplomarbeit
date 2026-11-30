@@ -1,0 +1,82 @@
+\chapter{Einrichtung der Entwicklungsumgebung}
+\label{kap:entwicklungsumgebung}
+% Autor: Sebastian Lehner | Umfang-Ziel: ca. 6 Seiten
+% Quellen: material/notizen/Middleware Setup.md, Screenshots vom 07.07.2026 (export-juli)
+
+Am ersten Praktikumstag wurde der Arbeitsrechner eingerichtet, damit die LegoStack Middleware lokal gestartet werden konnte. Grundlage war das Demo-Projekt \texttt{stack24-middleware}, ein Customer-Repository, in dem alle wichtigen Funktionen und Adapter bereits aktiviert sind. Dieses Kapitel beschreibt die Schritte in der Reihenfolge, in der sie durchgeführt wurden, und die Probleme, die dabei aufgetreten sind. Gearbeitet wurde auf einem Windows-Rechner mit WebStorm.
+
+Die Anleitung dafür stand in der README-Datei des Repositorys (Abbildung~\ref{fig:readme}). Sie listet die Schritte nur stichwortartig auf, die Details mussten beim Einrichten selbst herausgefunden werden.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{readme-middleware.png}
+  \caption[README des Demo-Projekts]{Setup-Anleitung aus der README von \texttt{stack24-middleware} (eigener Screenshot)}
+  \label{fig:readme}
+\end{figure}
+
+% ------------------------------------------------------------------
+\section{Installation der Voraussetzungen}
+\label{sec:installation}
+
+Als Erstes wird Node.js benötigt (Abschnitt~\ref{sec:node}). WebStorm bietet beim Öffnen eines JavaScript-Projekts direkt einen Button \enquote{Download Node.js} an, darüber wurde Node.js installiert. Alternativ kann Node.js von der offiziellen Webseite heruntergeladen werden~\cite{node-download}. Gleichzeitig wird dabei der Paketmanager npm mitinstalliert. Ob beides funktioniert, lässt sich im Terminal prüfen:
+
+\begin{lstlisting}[language=bash, caption={Prüfen der installierten Versionen}, label={lst:versionen}]
+node -v    # Ausgabe: v24.18.0
+npm -v     # Ausgabe: 11.16.0
+\end{lstlisting}
+
+Die README nennt Node.js in Version 20 oder 22. Installiert wurde über WebStorm aber die damals aktuelle Version 24. Probleme hat das im Projekt nicht verursacht, für eine einheitliche Umgebung im Team wäre es aber besser gewesen, die Version vorher abzustimmen.
+
+Danach wurde pnpm (Abschnitt~\ref{sec:pnpm}) über npm global, also für alle Projekte auf dem Rechner, installiert~\cite{pnpm-installation}:
+
+\begin{lstlisting}[language=bash, caption={Installation von pnpm}, label={lst:pnpm-install}]
+npm install -g pnpm@latest-10
+\end{lstlisting}
+
+Die Angabe \texttt{@latest-10} sorgt dafür, dass die neueste Version aus der Hauptversion 10 installiert wird. Das ist wichtig, weil eine neuere Hauptversion von pnpm die vorhandene Lockfile anders behandeln könnte.
+
+% ------------------------------------------------------------------
+\section{Projekt aus Bitbucket beziehen}
+\label{sec:clone}
+
+Das Demo-Projekt liegt im Bitbucket-Workspace von Reichl und Partner. Es wurde mit \texttt{git clone} auf den eigenen Rechner kopiert~\cite{git-clone} und anschließend auf den Entwicklungsbranch \texttt{dev} gewechselt:
+
+\begin{lstlisting}[language=bash, caption={Klonen des Repositorys}, label={lst:clone}]
+git clone <Repository-Adresse>
+git checkout dev
+\end{lstlisting}
+
+Danach sollten mit \texttt{pnpm install} alle Abhängigkeiten installiert werden. An dieser Stelle trat das erste Problem auf.
+
+% ------------------------------------------------------------------
+\section{SSH-Zugriff einrichten}
+\label{sec:ssh-einrichten}
+
+Die Middleware verwendet neben öffentlichen Paketen auch eigene Pakete der Firma, zum Beispiel den Algolia-Adapter. Diese liegen in nicht öffentlichen Bitbucket-Repositorys und werden von pnpm per Git über SSH geladen. Beim ersten \texttt{pnpm install} brach die Installation deshalb beim Laden des Algolia-Adapters ab, mit der Meldung \enquote{Host key verification failed} und \enquote{Could not read from remote repository} (Abbildung~\ref{fig:pnpm-fehler}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth, trim=0 0 682 0, clip]{pnpm-install-fehler.png}
+  \caption[Fehler bei pnpm install]{Abbruch von \texttt{pnpm install} beim Laden des Algolia-Adapters aus Bitbucket (eigener Screenshot, rechts gekürzt)}
+  \label{fig:pnpm-fehler}
+\end{figure}
+
+Die Meldung \enquote{Host key verification failed} bedeutet zunächst, dass der Rechner den Server \texttt{bitbucket.org} noch nicht kannte und dessen Identität nicht prüfen konnte (Host Key, siehe Abschnitt~\ref{sec:ssh}). Außerdem war auf dem neuen Rechner noch kein eigener SSH-Schlüssel vorhanden, mit dem er sich bei Bitbucket hätte ausweisen können. Für den Zugriff mussten also zwei Dinge erledigt werden:
+
+\begin{enumerate}
+  \item Mit \texttt{ssh-keygen} wurde ein neues Schlüsselpaar vom Typ ED25519 erzeugt (Abbildung~\ref{fig:ssh-keygen})~\cite{ssh-keygen}. Dabei entstehen im Ordner \texttt{.ssh} zwei Dateien: der private Schlüssel und der öffentliche Schlüssel mit der Endung \texttt{.pub}.
+  \item Der öffentliche Schlüssel wurde an die zuständige Stelle im Unternehmen weitergegeben, die ihn für den Zugriff auf die Repositorys freigeschaltet hat. Der private Schlüssel blieb auf dem Rechner. Atlassian beschreibt diesen Ablauf für Windows in einer eigenen Anleitung~\cite{bitbucket-ssh-windows}.
+\end{enumerate}
+
+Beim ersten Verbinden mit Bitbucket fragt SSH außerdem, ob man dem Fingerabdruck des Servers vertraut. Nach dem Bestätigen wird der Server in der Datei \texttt{known\_hosts} gespeichert und ist ab dann bekannt. Zum Testen der Verbindung eignet sich \texttt{ssh} mit der Option \texttt{-v} (\emph{verbose}), die jeden Schritt des Verbindungsaufbaus ausgibt und so zeigt, an welcher Stelle eine Verbindung scheitert.
+
+\begin{figure}[htbp]
+  \centering
+  % Fingerabdruck und Rechnername sind direkt im Bild geschwärzt
+  \includegraphics[width=0.8\textwidth]{ssh-keygen.png}
+  \caption[Erzeugen des SSH-Schlüsselpaars]{Erzeugtes Schlüsselpaar im Ordner \texttt{.ssh}: links in der PowerShell, rechts im Explorer (eigener Screenshot, Rechnername unkenntlich gemacht)}
+  \label{fig:ssh-keygen}
+\end{figure}
+
+Nach der Freischaltung lief \texttt{pnpm install} ohne Fehler durch.
+
