@@ -80,3 +80,45 @@ Beim ersten Verbinden mit Bitbucket fragt SSH außerdem, ob man dem Fingerabdruc
 
 Nach der Freischaltung lief \texttt{pnpm install} ohne Fehler durch.
 
+% ------------------------------------------------------------------
+\section{Konfiguration}
+\label{sec:konfiguration}
+
+Die Middleware wird an zwei Stellen konfiguriert. Projektspezifische Einstellungen, etwa welche Features und Services aktiv sind, stehen in der Datei \texttt{config.yml}. Zugangstokens und andere Werte, die sich je nach Umgebung unterscheiden, werden dagegen als Umgebungsvariablen über die Datei \texttt{.env} geladen und nicht direkt in den Quellcode geschrieben. So kann derselbe Code mit unterschiedlichen Werten für Entwicklung und Produktion laufen. Diese Trennung von Code und Konfiguration ist ein verbreitetes Prinzip bei Webanwendungen~\cite{twelve-factor-config}.
+
+Für den lokalen Start mussten laut README mindestens zwei Werte gesetzt werden (Codeausschnitt~\ref{lst:env}). Die Werte für die lokale Entwicklung lagen im internen Passwortmanager der Firma. Bei den geheimen Werten ist in der \texttt{.env} vermerkt, dass sie beim Deployment über Variablen in Bitbucket gesetzt werden.
+
+\begin{lstlisting}[language={}, caption={Ausschnitt aus der \texttt{.env} (Werte durch Platzhalter ersetzt)}, label={lst:env}]
+NODE_ENV=development
+MIDDLEWARE_ACCESS_TOKEN=<Token>   # schützt den GraphQL-Endpunkt
+MIDDLEWARE_SECRET=<Secret>        # schützt die REST-Controller
+CMS_STORYBLOK_PUBLIC_ACCESS_TOKEN=<Token>
+\end{lstlisting}
+
+\texttt{MIDDLEWARE\_ACCESS\_TOKEN} muss bei jeder GraphQL-Anfrage als Bearer-Token mitgeschickt werden. \texttt{MIDDLEWARE\_SECRET} schützt die REST-Controller und wird dort als Teil der URL übergeben. Genau dieses \emph{URL-Secret-Pattern} sollte in Projekt~B durch eine bessere Lösung ersetzt werden (Kapitel~\ref{kap:konzeption}).
+
+% ------------------------------------------------------------------
+\section{Start und erster Test}
+\label{sec:start}
+
+Gestartet wird die Middleware im Entwicklungsmodus mit \texttt{pnpm start:dev}. In diesem Modus wird der TypeScript-Code kompiliert, und NestJS überwacht die Dateien: Bei jeder Änderung wird die Anwendung automatisch neu gestartet~\cite{nestjs-first-steps}. Abbildung~\ref{fig:startlog} zeigt die Ausgabe beim Start.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{startlog-middleware.png}
+  \caption[Startausgabe der Middleware]{Ausgabe von \texttt{pnpm start:dev}: geladene Module, registrierte Routen und erfolgreicher Start auf Port 3000 (eigener Screenshot)}
+  \label{fig:startlog}
+\end{figure}
+
+Aus dem Startlog lässt sich schon einiges über den Aufbau der Middleware ablesen:
+\begin{itemize}
+  \item Die Zeilen \texttt{InstanceLoader} zeigen, welche NestJS-Module geladen werden, zum Beispiel das Caching-, das CMS- und das Algolia-Modul.
+  \item Die Zeilen \texttt{RouterExplorer} listen die REST-Routen auf. Bei einigen steht \texttt{:secret} im Pfad, das ist das oben erwähnte URL-Secret.
+  \item Beim Start wird der Navigationsbaum für Deutsch und Englisch aus Storyblok geladen. Die Meldung \enquote{Hit rate limit. Retrying} zeigt, dass dabei kurz das Anfragelimit von Storyblok erreicht wurde. Die Middleware wartet dann automatisch und versucht es erneut.
+  \item Die letzte Zeile bestätigt, dass die Anwendung lokal auf Port 3000 läuft.
+\end{itemize}
+
+\begin{sloppypar}
+Zum Testen wurde die Apollo Sandbox (Abschnitt~\ref{sec:graphql})~\cite{apollo-sandbox} mit dem GraphQL-Endpunkt der Middleware unter \url{http://localhost:3000/graphql} verbunden. Der Wert aus \texttt{MIDDLEWARE\_ACCESS\_TOKEN} wurde als Bearer-Token im Header \texttt{Authorization} eingetragen. Danach wurde die Query \texttt{containerInfo} ausgeführt, die Informationen über die laufende Instanz zurückgibt (Abbildung~\ref{fig:apollo}). Die Antwort enthielt den Projektnamen, die Version und alle registrierten Services. Damit war die Entwicklungsumgebung einsatzbereit. Genau diese Query war später auch der Ausgangspunkt für den ersten Health-Check des Admin-Dashboards (Kapitel~\ref{kap:architektur-iteration}).
+\end{sloppypar}
+
