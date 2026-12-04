@@ -122,3 +122,56 @@ Aus dem Startlog lässt sich schon einiges über den Aufbau der Middleware ables
 Zum Testen wurde die Apollo Sandbox (Abschnitt~\ref{sec:graphql})~\cite{apollo-sandbox} mit dem GraphQL-Endpunkt der Middleware unter \url{http://localhost:3000/graphql} verbunden. Der Wert aus \texttt{MIDDLEWARE\_ACCESS\_TOKEN} wurde als Bearer-Token im Header \texttt{Authorization} eingetragen. Danach wurde die Query \texttt{containerInfo} ausgeführt, die Informationen über die laufende Instanz zurückgibt (Abbildung~\ref{fig:apollo}). Die Antwort enthielt den Projektnamen, die Version und alle registrierten Services. Damit war die Entwicklungsumgebung einsatzbereit. Genau diese Query war später auch der Ausgangspunkt für den ersten Health-Check des Admin-Dashboards (Kapitel~\ref{kap:architektur-iteration}).
 \end{sloppypar}
 
+% ------------------------------------------------------------------
+\section{Erweiterung für die Entwicklung des Admin-Packages}
+\label{sec:setup-admin}
+
+Für die Entwicklung des Admin-Packages reichte das Demo-Projekt allein nicht mehr aus. Es wurde gleichzeitig in drei Repositorys gearbeitet (Kapitel~\ref{kap:architektur-iteration}):
+\begin{itemize}
+  \item \texttt{stack24-middleware-core}: der gemeinsame Kern der Middleware, in dem für das Admin-Package einige kleine Erweiterungen nötig waren,
+  \item \texttt{stack24-middleware-admin}: das neue Admin-Package,
+  \item \texttt{stack24-middleware}: das Demo-Projekt aus Abschnitt~\ref{sec:clone}, in das das Admin-Package eingebunden wird.
+\end{itemize}
+
+Normalerweise werden die eigenen Pakete der Firma aus Bitbucket installiert (Abschnitt~\ref{sec:ssh-einrichten}). Während der Entwicklung wäre das zu umständlich gewesen, weil nach jeder kleinen Änderung eine neue Version hätte veröffentlicht werden müssen. Deshalb wurden die Pakete lokal über das \texttt{file:}-Protokoll von pnpm eingebunden. Dabei zeigt die Abhängigkeit in der \texttt{package.json} direkt auf einen Ordner auf dem eigenen Rechner. Im Admin-Package sah der Verweis auf den Core, der lokal im Ordner \texttt{middleware-core} daneben lag, so aus:
+
+\begin{lstlisting}[caption={Lokale Einbindung des Cores im Admin-Package}, label={lst:file-protokoll}]
+"@lego-stack-cs-rup/middleware-core": "file:../middleware-core"
+\end{lstlisting}
+
+pnpm kopiert den Ordner dabei in das eigene \texttt{node\_modules}~\cite{pnpm-package-sources}. Eine Änderung kommt also erst an, wenn das Paket neu gebaut und im verwendenden Projekt wieder \texttt{pnpm install} ausgeführt wird. Weil das Admin-Package auf dem Core aufbaut und das Demo-Projekt auf dem Admin-Package, müssen die drei Repositorys in einer festen Reihenfolge gebaut werden:
+
+\begin{lstlisting}[language=bash, caption={Build-Reihenfolge der drei Repositorys}, label={lst:build-reihenfolge}]
+# 1. Core bauen
+cd stack24-middleware-core
+pnpm install && pnpm build
+# 2. Admin-Package bauen
+cd ../stack24-middleware-admin
+pnpm install && pnpm build
+# 3. Demo-Projekt installieren und starten
+cd ../stack24-middleware
+pnpm install && pnpm start:dev
+\end{lstlisting}
+
+Wie die Pakete später ohne diesen lokalen Umweg an andere Projekte verteilt wurden, beschreibt Kapitel~\ref{kap:architektur-iteration}.
+
+Außerdem musste die \texttt{.env} des Demo-Projekts um die Werte für die Anmeldung am Admin-Dashboard ergänzt werden:
+
+\begin{lstlisting}[caption={Neue Werte in der .env für das Admin-Package}, label={lst:env-admin}]
+ADMIN_JWT_ACCESS_SECRET=<mind. 32 Zeichen, zufällig>
+ADMIN_JWT_REFRESH_SECRET=<mind. 32 Zeichen, anderer Wert>
+ADMIN_USERNAME=<Benutzername>
+ADMIN_PASSWORD_HASH=<bcrypt-Hash>
+ADMIN_FRONTEND_URL=<Adresse des Frontends>
+\end{lstlisting}
+
+Mit den beiden Secrets werden die JWTs signiert (Abschnitt~\ref{sec:jwt}). Das Passwort selbst steht nicht in der Datei, sondern nur sein bcrypt-Hash (Abschnitt~\ref{sec:bcrypt}). Erzeugt wird der Hash mit einem kurzen Node-Befehl, die Zahl 12 ist dabei der Cost-Faktor:
+
+\begin{lstlisting}[language=bash, caption={Erzeugen des Passwort-Hashes}, label={lst:hash}]
+node -e "console.log(require('bcrypt').hashSync('PASSWORT', 12))"
+\end{lstlisting}
+
+\texttt{ADMIN\_FRONTEND\_URL} legt fest, von welcher Adresse aus das Frontend auf die Middleware zugreifen darf (Abschnitt~\ref{sec:cors-cookies}). Was die Werte im Detail bewirken, wird in Kapitel~\ref{kap:implementierung} erklärt.
+
+Getestet wurde wieder in der Apollo Sandbox: Zuerst wurde die Mutation \texttt{login} mit den Zugangsdaten ausgeführt, danach die Query \texttt{systemHealth} mit dem erhaltenen Token im Header \texttt{Authorization}. Kam eine Antwort mit dem Zustand des Systems zurück, war die Umgebung auch für das Admin-Package bereit.
+
