@@ -175,3 +175,28 @@ node -e "console.log(require('bcrypt').hashSync('PASSWORT', 12))"
 
 Getestet wurde wieder in der Apollo Sandbox: Zuerst wurde die Mutation \texttt{login} mit den Zugangsdaten ausgeführt, danach die Query \texttt{systemHealth} mit dem erhaltenen Token im Header \texttt{Authorization}. Kam eine Antwort mit dem Zustand des Systems zurück, war die Umgebung auch für das Admin-Package bereit.
 
+% ------------------------------------------------------------------
+\section{Zusammenfassung der Probleme}
+\label{sec:setup-probleme}
+
+Tabelle~\ref{tab:setup-probleme} fasst die Probleme bei der Einrichtung und ihre Lösungen zusammen. Die ersten drei traten bei der Einrichtung des Demo-Projekts auf, die letzten beiden erst bei der Arbeit am Admin-Package.
+
+Wie die Tabelle zeigt, hatten die meisten Probleme nichts mit dem eigentlichen Code zu tun, sondern mit Zugriffsrechten, Konfiguration und dem Zusammenspiel mehrerer Repositorys. Gerade solche Schritte stehen in einer README oft nur kurz oder gar nicht, deshalb wurden sie in diesem Kapitel genauer beschrieben.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.2cm}}
+    \hline
+    \textbf{Problem} & \textbf{Ursache} & \textbf{Lösung} \\
+    \hline
+    \texttt{pnpm install} bricht mit \enquote{Host key verification failed} ab & Bitbucket-Server unbekannt, kein SSH-Schlüssel vorhanden & Schlüsselpaar erzeugen, Public Key freischalten lassen, Host Key bestätigen (Abschnitt~\ref{sec:ssh-einrichten}) \\ \hline
+    README verlangt Node.js 20 oder 22, installiert war 24 & WebStorm installiert die aktuelle Version & lief ohne Fehler, besser aber die Version vorher im Team abstimmen (Abschnitt~\ref{sec:installation}) \\ \hline
+    Middleware startet nicht & fehlende Werte in der \texttt{.env} & Werte aus dem Passwortmanager eintragen (Abschnitt~\ref{sec:konfiguration}) \\ \hline
+    Änderungen im Core oder Admin-Package kommen im Demo-Projekt nicht an & pnpm kopiert Pakete, die über \texttt{file:} eingebunden sind, in \texttt{node\_modules}, dort bleibt der alte Stand & Paket neu bauen, \texttt{pnpm install} ausführen, wenn nötig den Ordner des Pakets in \texttt{node\_modules/.pnpm} löschen (Abschnitt~\ref{sec:setup-admin}) \\ \hline
+    Refresh-Cookie funktioniert nicht, wenn Frontend und Middleware auf zwei Rechnern laufen & Browser verlangen dafür \texttt{SameSite=None} zusammen mit \texttt{Secure}, also HTTPS, lokal lief alles über HTTP & als bekannte Einschränkung dokumentiert, in Produktion läuft alles über HTTPS (Abschnitt~\ref{sec:cors-cookies}, Kapitel~\ref{kap:architektur-iteration}) \\
+    \hline
+  \end{tabular}
+  \caption{Probleme bei der Einrichtung und ihre Lösung}
+  \label{tab:setup-probleme}
+\end{table}
