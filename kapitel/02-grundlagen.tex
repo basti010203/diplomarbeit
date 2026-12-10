@@ -46,7 +46,7 @@ const info: CacheInfo = { type: 'memory', size: '12' };
 // Fehler beim Kompilieren: '12' ist kein number
 \end{lstlisting}
 
-Für Kapitel~\ref{kap:architektur-iteration} ist wichtig: Typen und Interfaces gibt es \emph{nur beim Kompilieren}. Im fertigen JavaScript sind sie verschwunden. Ein Interface kann also beschreiben, welche Methoden eine Klasse hat, aber keine fehlende Methode hinzufügen.
+Für Kapitel~\ref{kap:architektur-iteration} ist wichtig: Typen und Interfaces gibt es \emph{nur beim Kompilieren}. Im fertigen JavaScript sind sie verschwunden~\cite{ts-erased-types}. Ein Interface kann also beschreiben, welche Methoden eine Klasse hat, aber keine fehlende Methode hinzufügen.
 
 % ------------------------------------------------------------------
 \section{NestJS}
@@ -61,7 +61,7 @@ Für Kapitel~\ref{kap:architektur-iteration} ist wichtig: Typen und Interfaces g
   \item[Guards] entscheiden vor jeder Anfrage, ob sie bearbeitet werden darf~\cite{nestjs-guards}.
 \end{description}
 
-Ein zentrales Konzept ist \textbf{Dependency Injection}: Eine Klasse erzeugt die Objekte, die sie braucht, nicht selbst, sondern bekommt sie von NestJS über den Konstruktor übergeben (Codeausschnitt~\ref{lst:nest-di}). In Tests kann so statt des echten Services eine Attrappe (\emph{Mock}) übergeben werden.
+Ein zentrales Konzept ist \textbf{Dependency Injection}: Eine Klasse erzeugt die Objekte, die sie braucht, nicht selbst, sondern bekommt sie von NestJS über den Konstruktor übergeben (Codeausschnitt~\ref{lst:nest-di})~\cite{nestjs-providers}. In Tests kann so statt des echten Services eine Attrappe (\emph{Mock}) übergeben werden.
 
 \begin{lstlisting}[language=TypeScript, caption={Guard mit Dependency Injection (gekürzt aus \texttt{jwtUser.guard.ts})}, label={lst:nest-di}]
 @Injectable()
@@ -190,7 +190,7 @@ Ein \textbf{JSON Web Token} ist ein standardisiertes Format, mit dem ein Server 
   \label{fig:jwt}
 \end{figure}
 
-Üblich ist die Kombination aus einem kurzlebigen \textbf{Access-Token} (z.\,B. 15 Minuten), der bei jeder Anfrage mitgeht, und einem langlebigen \textbf{Refresh-Token} (z.\,B. 7 Tage), mit dem nur neue Access-Tokens geholt werden. Ein gestohlener Access-Token ist so bald wertlos, ohne dass sich der Benutzer ständig neu anmelden muss.
+Üblich ist die Kombination aus einem kurzlebigen \textbf{Access-Token} (z.\,B. 15 Minuten), der bei jeder Anfrage mitgeht, und einem langlebigen \textbf{Refresh-Token} (z.\,B. 7 Tage), mit dem nur neue Access-Tokens geholt werden~\cite{rfc6749}. Ein gestohlener Access-Token ist so bald wertlos, ohne dass sich der Benutzer ständig neu anmelden muss.
 
 \subsection{bcrypt und Rate Limiting}
 \label{sec:bcrypt}

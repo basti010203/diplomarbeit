@@ -33,7 +33,7 @@ Danach wurde pnpm (Abschnitt~\ref{sec:pnpm}) über npm global, also für alle Pr
 npm install -g pnpm@latest-10
 \end{lstlisting}
 
-Die Angabe \texttt{@latest-10} sorgt dafür, dass die neueste Version aus der Hauptversion 10 installiert wird. Das ist wichtig, weil eine neuere Hauptversion von pnpm die vorhandene Lockfile anders behandeln könnte.
+Die Angabe \texttt{@latest-10} sorgt dafür, dass die neueste Version aus der Hauptversion 10 installiert wird~\cite{pnpm-installation}. Das ist wichtig, weil eine neuere Hauptversion von pnpm die vorhandene Lockfile anders behandeln könnte.
 
 % ------------------------------------------------------------------
 \section{Projekt aus Bitbucket beziehen}
@@ -61,14 +61,14 @@ Die Middleware verwendet neben öffentlichen Paketen auch eigene Pakete der Firm
   \label{fig:pnpm-fehler}
 \end{figure}
 
-Die Meldung \enquote{Host key verification failed} bedeutet zunächst, dass der Rechner den Server \texttt{bitbucket.org} noch nicht kannte und dessen Identität nicht prüfen konnte (Host Key, siehe Abschnitt~\ref{sec:ssh}). Außerdem war auf dem neuen Rechner noch kein eigener SSH-Schlüssel vorhanden, mit dem er sich bei Bitbucket hätte ausweisen können. Für den Zugriff mussten also zwei Dinge erledigt werden:
+Die Fehlermeldung zeigt, dass der Rechner den Server \texttt{bitbucket.org} noch nicht kannte und dessen Identität nicht prüfen konnte (Host Key, siehe Abschnitt~\ref{sec:ssh}). Dazu kam, dass auf dem neuen Rechner noch kein eigener SSH-Schlüssel vorhanden war, mit dem er sich bei Bitbucket hätte ausweisen können. Für den Zugriff mussten also zwei Dinge erledigt werden:
 
 \begin{enumerate}
   \item Mit \texttt{ssh-keygen} wurde ein neues Schlüsselpaar vom Typ ED25519 erzeugt (Abbildung~\ref{fig:ssh-keygen})~\cite{ssh-keygen}. Dabei entstehen im Ordner \texttt{.ssh} zwei Dateien: der private Schlüssel und der öffentliche Schlüssel mit der Endung \texttt{.pub}.
   \item Der öffentliche Schlüssel wurde an die zuständige Stelle im Unternehmen weitergegeben, die ihn für den Zugriff auf die Repositorys freigeschaltet hat. Der private Schlüssel blieb auf dem Rechner. Atlassian beschreibt diesen Ablauf für Windows in einer eigenen Anleitung~\cite{bitbucket-ssh-windows}.
 \end{enumerate}
 
-Beim ersten Verbinden mit Bitbucket fragt SSH außerdem, ob man dem Fingerabdruck des Servers vertraut. Nach dem Bestätigen wird der Server in der Datei \texttt{known\_hosts} gespeichert und ist ab dann bekannt. Zum Testen der Verbindung eignet sich \texttt{ssh} mit der Option \texttt{-v} (\emph{verbose}), die jeden Schritt des Verbindungsaufbaus ausgibt und so zeigt, an welcher Stelle eine Verbindung scheitert.
+Beim ersten Verbinden mit Bitbucket fragt SSH außerdem, ob man dem Fingerabdruck des Servers vertraut. Nach dem Bestätigen wird der Server in der Datei \texttt{known\_hosts} gespeichert und ist ab dann bekannt. Zum Testen der Verbindung eignet sich \texttt{ssh} mit der Option \texttt{-v} (\emph{verbose}), die jeden Schritt des Verbindungsaufbaus ausgibt und so zeigt, an welcher Stelle eine Verbindung scheitert~\cite{openssh-ssh}.
 
 \begin{figure}[htbp]
   \centering
@@ -139,7 +139,7 @@ Normalerweise werden die eigenen Pakete der Firma aus Bitbucket installiert (Abs
 "@lego-stack-cs-rup/middleware-core": "file:../middleware-core"
 \end{lstlisting}
 
-pnpm kopiert den Ordner dabei in das eigene \texttt{node\_modules}~\cite{pnpm-package-sources}. Eine Änderung kommt also erst an, wenn das Paket neu gebaut und im verwendenden Projekt wieder \texttt{pnpm install} ausgeführt wird. Weil das Admin-Package auf dem Core aufbaut und das Demo-Projekt auf dem Admin-Package, müssen die drei Repositorys in einer festen Reihenfolge gebaut werden:
+pnpm kopiert den Ordner dabei in das eigene \texttt{node\_modules}~\cite{pnpm-package-sources}. Eine Änderung kommt also erst an, wenn das Paket neu gebaut und im verwendenden Projekt wieder \texttt{pnpm install} ausgeführt wird. Weil das Admin-Package auf dem Core aufbaut und das Demo-Projekt auf dem Admin-Package, müssen die drei Repositorys in einer festen Reihenfolge gebaut werden. So steht es auch in der Setup-Anleitung, die im Projekt dazu geschrieben wurde~\cite{rup-deliverable-3b}:
 
 \begin{lstlisting}[language=bash, caption={Build-Reihenfolge der drei Repositorys}, label={lst:build-reihenfolge}]
 # 1. Core bauen
@@ -155,7 +155,7 @@ pnpm install && pnpm start:dev
 
 Wie die Pakete später ohne diesen lokalen Umweg an andere Projekte verteilt wurden, beschreibt Kapitel~\ref{kap:architektur-iteration}.
 
-Außerdem musste die \texttt{.env} des Demo-Projekts um die Werte für die Anmeldung am Admin-Dashboard ergänzt werden:
+Außerdem musste die \texttt{.env} des Demo-Projekts laut dieser Anleitung um die Werte für die Anmeldung am Admin-Dashboard ergänzt werden:
 
 \begin{lstlisting}[caption={Neue Werte in der .env für das Admin-Package}, label={lst:env-admin}]
 ADMIN_JWT_ACCESS_SECRET=<mind. 32 Zeichen, zufällig>
@@ -173,7 +173,7 @@ node -e "console.log(require('bcrypt').hashSync('PASSWORT', 12))"
 
 \texttt{ADMIN\_FRONTEND\_URL} legt fest, von welcher Adresse aus das Frontend auf die Middleware zugreifen darf (Abschnitt~\ref{sec:cors-cookies}). Was die Werte im Detail bewirken, wird in Kapitel~\ref{kap:implementierung} erklärt.
 
-Getestet wurde wieder in der Apollo Sandbox: Zuerst wurde die Mutation \texttt{login} mit den Zugangsdaten ausgeführt, danach die Query \texttt{systemHealth} mit dem erhaltenen Token im Header \texttt{Authorization}. Kam eine Antwort mit dem Zustand des Systems zurück, war die Umgebung auch für das Admin-Package bereit.
+Getestet wurde, ebenfalls nach der Anleitung, wieder in der Apollo Sandbox: Zuerst wurde die Mutation \texttt{login} mit den Zugangsdaten ausgeführt, danach die Query \texttt{systemHealth} mit dem erhaltenen Token im Header \texttt{Authorization}. Kam eine Antwort mit dem Zustand des Systems zurück, war die Umgebung auch für das Admin-Package bereit.
 
 % ------------------------------------------------------------------
 \section{Zusammenfassung der Probleme}
@@ -194,7 +194,7 @@ Wie die Tabelle zeigt, hatten die meisten Probleme nichts mit dem eigentlichen C
     README verlangt Node.js 20 oder 22, installiert war 24 & WebStorm installiert die aktuelle Version & lief ohne Fehler, besser aber die Version vorher im Team abstimmen (Abschnitt~\ref{sec:installation}) \\ \hline
     Middleware startet nicht & fehlende Werte in der \texttt{.env} & Werte aus dem Passwortmanager eintragen (Abschnitt~\ref{sec:konfiguration}) \\ \hline
     Änderungen im Core oder Admin-Package kommen im Demo-Projekt nicht an & pnpm kopiert Pakete, die über \texttt{file:} eingebunden sind, in \texttt{node\_modules}, dort bleibt der alte Stand & Paket neu bauen, \texttt{pnpm install} ausführen, wenn nötig den Ordner des Pakets in \texttt{node\_modules/.pnpm} löschen (Abschnitt~\ref{sec:setup-admin}) \\ \hline
-    Refresh-Cookie funktioniert nicht, wenn Frontend und Middleware auf zwei Rechnern laufen & Browser verlangen dafür \texttt{SameSite=None} zusammen mit \texttt{Secure}, also HTTPS, lokal lief alles über HTTP & als bekannte Einschränkung dokumentiert, in Produktion läuft alles über HTTPS (Abschnitt~\ref{sec:cors-cookies}, Kapitel~\ref{kap:architektur-iteration}) \\
+    Refresh-Cookie funktioniert nicht, wenn Frontend und Middleware auf zwei Rechnern laufen & Browser verlangen dafür \texttt{SameSite=None} zusammen mit \texttt{Secure}, also HTTPS, lokal lief alles über HTTP & als bekannte Einschränkung dokumentiert~\cite{rup-deliverable-3b}, in Produktion läuft alles über HTTPS (Abschnitt~\ref{sec:cors-cookies}, Kapitel~\ref{kap:architektur-iteration}) \\
     \hline
   \end{tabular}
   \caption{Probleme bei der Einrichtung und ihre Lösung}
