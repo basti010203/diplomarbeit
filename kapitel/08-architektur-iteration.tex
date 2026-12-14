@@ -1,2 +1,115 @@
 \chapter{Architektur-Iteration und Umsetzung}
 \label{kap:architektur-iteration}
+% Autor: Sebastian Lehner | Umfang-Ziel: ca. 12 Seiten
+% Quellen: ADR-002 alt (10.07.) und final (20.07.), ADR-006, ADR-01 (Björn), Prompt-Log,
+%          Claude-Zusammenfassung Abschnitt 2 und 5, Screenshots 14.–29.07.
+
+Die Architektur des Admin-Bereichs stand nicht von Anfang an fest. Der erste Entwurf wurde umgesetzt, im Review überprüft und danach grundlegend geändert. Dieses Kapitel beschreibt diesen Weg vom eigenständigen Admin-Backend bis zum fertigen Admin-Package und die Probleme, die dabei aufgetreten sind.
+
+% ------------------------------------------------------------------
+\section[Ausgangspunkt: eigenständiges Admin-Backend]{\raggedright Ausgangspunkt: eigenständiges Admin-Backend}
+\label{sec:ausgangsarchitektur}
+
+\subsection*{Die erste Entscheidung}
+
+Bevor mit der Implementierung begonnen wurde, musste geklärt werden, wo der Admin-Bereich überhaupt läuft. Dazu wurde am 10.07.2026 die erste Fassung von ADR-002 geschrieben (Kapitel~\ref{kap:projektorganisation})~\cite{rup-adr002-alt}. Darin standen zwei Möglichkeiten zur Wahl:
+
+\begin{itemize}
+  \item \textbf{Option A:} Der Admin-Bereich wird ein zusätzliches Modul \emph{innerhalb} der LegoStack Middleware und nutzt deren GraphQL-Schnittstelle mit.
+  \item \textbf{Option B:} Der Admin-Bereich wird eine \emph{eigenständige} Anwendung mit eigenem Backend und eigenem Frontend, die neben der Middleware läuft und nur über Schnittstellen mit ihr spricht.
+\end{itemize}
+
+Gewählt wurde Option B. Ausschlaggebend war vor allem die klare Trennung: Die Middleware sollte unverändert bleiben und weiterhin nur ihre eigentliche Aufgabe als Vermittlungsschicht zwischen Frontends und externen Diensten erfüllen. Alle Verwaltungsfunktionen sollten im Admin-Backend gebündelt werden. Außerdem hätte man beide Anwendungen unabhängig voneinander weiterentwickeln und ausliefern können. Eine Änderung am Dashboard hätte also kein neues Deployment der Middleware gebraucht~\cite{rup-adr002-alt}.
+
+Die Nachteile waren im ADR bereits festgehalten: Es entsteht eine zusätzliche Anwendung, die beiden Programme müssen miteinander kommunizieren, und das Admin-Backend braucht eine eigene Anmeldung und eigene Konfiguration~\cite{rup-adr002-alt}. Diese Punkte wurden zu dem Zeitpunkt als vertretbarer Mehraufwand gesehen. Abbildung~\ref{fig:architektur-alt} zeigt den Aufbau nach diesem Entwurf.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, fill=gray!10, minimum width=3.4cm, minimum height=0.9cm, align=center, font=\small},
+      pfeil/.style={-{Stealth[length=2mm]}, thick},
+      beschr/.style={right, font=\footnotesize}]
+    \node[box] (fe)  at (0,0)     {Admin-Frontend};
+    \node[box] (ab)  at (0,-1.9)  {Admin-Backend\\ \footnotesize Port 3001};
+    \node[box] (mw)  at (0,-3.8)  {Middleware\\ \footnotesize Port 3000};
+    \node[box] (ext) at (0,-5.7)  {Storyblok, Algolia, \dots};
+    \draw[pfeil] (fe) -- node[beschr] {GraphQL} (ab);
+    \draw[pfeil] (ab) -- node[beschr] {GraphQL mit Middleware-Token} (mw);
+    \draw[pfeil] (mw) -- node[beschr] {Adapter} (ext);
+    \draw[dashed, rounded corners, gray] (-2.1,-2.55) rectangle (2.1,-1.25);
+    \node[font=\footnotesize, gray, left] at (-2.2,-1.9) {eigener Node-Prozess};
+  \end{tikzpicture}
+  \caption[Erster Architekturentwurf]{Erster Entwurf nach ADR-002 vom 10.07.: Das Admin-Backend läuft als eigener Prozess neben der Middleware (eigene Darstellung)}
+  \label{fig:architektur-alt}
+\end{figure}
+
+\subsection*{Erste Umsetzung}
+
+Am 14.07.2026 wurde dafür ein neues NestJS-Projekt mit dem Namen \texttt{middleware-admin-api} angelegt. Es bekam zwei Module: ein \texttt{HealthModule}, das die Abfrage für das Frontend bereitstellt, und ein \texttt{MiddlewareModule}, das die Verbindung zur Middleware übernimmt (Abbildung~\ref{fig:admin-backend-alt}). GraphQL wurde im Code-First-Ansatz eingerichtet, das Schema entsteht also aus den Decorators im Code (Abschnitt~\ref{sec:graphql})~\cite{nestjs-graphql}. Beim ersten Start fehlte dabei das Paket \texttt{@as-integrations/express5}, das der Apollo-Server für die Anbindung an Express braucht. Nach der Installation lief die Anwendung.
+
+Weil die Middleware lokal bereits Port 3000 belegt, wurde das Admin-Backend in \texttt{main.ts} auf Port 3001 gestartet. Als Hostname wurde \texttt{0.0.0.0} angegeben. Dadurch war das Backend nicht nur am eigenen Rechner, sondern im ganzen lokalen Netzwerk erreichbar, und der Frontend-Kollege konnte es von seinem Rechner aus direkt ansprechen.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth, trim=0 0 1279 0, clip]{admin-backend-eigenstaendig.png}
+  \caption[Eigenständiges Admin-Backend in WebStorm]{Projekt \texttt{middleware-admin-api} am 14.07.: Health- und Middleware-Modul, Start auf Port 3001 (eigener Screenshot, rechts gekürzt)}
+  \label{fig:admin-backend-alt}
+\end{figure}
+
+\subsection*{Der erste Health-Check}
+
+Als erste Funktion wurde ein Health-Check gebaut, also eine Abfrage, ob die Middleware läuft. Das Frontend stellt dazu die Query \texttt{health} an das Admin-Backend (Codeausschnitt~\ref{lst:health-alt}).
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Health-Query an das Admin-Backend}, label={lst:health-alt}]
+query {
+  health {
+    status
+    middleware
+    timestamp
+  }
+}
+\end{lstlisting}
+\end{minipage}
+
+Das Admin-Backend kennt den Zustand der Middleware aber nicht selbst. Der \texttt{MiddlewareService} schickt deshalb mit Axios (Abschnitt~\ref{sec:axios})~\cite{axios} eine POST-Anfrage an \url{http://localhost:3000/graphql} und fragt dort \texttt{containerInfo} ab. Das ist dieselbe Query, mit der in Abschnitt~\ref{sec:start} die Entwicklungsumgebung getestet wurde. Antwortet die Middleware, gilt sie als erreichbar, und das Admin-Backend baut daraus ein eigenes Ergebnis mit Status, Zustand der Middleware und Zeitpunkt der Prüfung. Schlägt die Anfrage fehl, wird stattdessen \texttt{DOWN} zurückgegeben (Codeausschnitt~\ref{lst:health-antwort}).
+
+\begin{lstlisting}[caption={Beispielantworten des Health-Checks}, label={lst:health-antwort}]
+{ "status": "UP",   "middleware": "running",     "timestamp": "..." }
+{ "status": "DOWN", "middleware": "unreachable", "timestamp": "..." }
+\end{lstlisting}
+
+Bis das funktionierte, waren mehrere Fehler zu beheben. Die POST-Anfrage war zuerst falsch aufgebaut, und die verschachtelte GraphQL-Antwort wurde falsch ausgelesen, sodass teilweise \texttt{null} zurückkam. Außerdem antwortete die Middleware mit \texttt{401 Unauthorized}, weil sie jede Anfrage nur mit gültigem Token annimmt. Das Admin-Backend musste also selbst das Middleware-Token kennen und bei jeder Anfrage im Header \texttt{Authorization} mitschicken.
+
+Zuerst gab es auch noch einen eigenen \texttt{HealthService} zwischen Resolver und \texttt{MiddlewareService}. Er hat die Anfrage aber nur weitergereicht und keine eigene Logik enthalten. Deshalb wurde er wieder entfernt, und der Resolver ruft den \texttt{MiddlewareService} direkt auf. Sinnvoll wäre so ein Service erst gewesen, wenn mehrere Prüfungen zu einem Gesamtstatus zusammengefasst werden.
+
+\subsection*{Grenzen des ersten Entwurfs}
+
+Der Health-Check hat gezeigt, dass das Konzept grundsätzlich funktioniert. Gleichzeitig wurden schon bei diesem einfachen Fall die Schwächen sichtbar:
+
+\begin{itemize}
+  \item \textbf{Wenig Aussagekraft:} Der Check sagt nur, ob die Middleware auf eine Anfrage antwortet. Ob die Adapter, der Cache oder externe Dienste wie Storyblok funktionieren, weiß das Admin-Backend nicht, weil es keinen Zugriff auf das Innere der Middleware hat.
+  \item \textbf{Zusätzlicher Weg:} Jede Information muss erst über das Netzwerk von der Middleware geholt werden. Das Admin-Backend braucht dafür das Middleware-Token und eine eigene Konfiguration.
+  \item \textbf{Doppelte Arbeit:} Anmeldung und Logging, die es in der Middleware schon gab, hätten im Admin-Backend noch einmal gebaut werden müssen.
+  \item \textbf{Zweiter Prozess:} Zu jeder Middleware-Instanz läuft ein weiteres Node.js-Programm, das gestartet, überwacht und mit Updates versorgt werden muss.
+\end{itemize}
+
+Gerade der letzte Punkt war beim folgenden Review ausschlaggebend dafür, dass die Architektur noch einmal überdacht wurde (Abschnitt~\ref{sec:revision}).
+
+\section{Review und Revision der Architektur}
+\label{sec:revision}
+
+\section[Zielarchitektur: Admin-Package im Middleware-Prozess]{\raggedright Zielarchitektur: Admin-Package im Middleware-Prozess}
+\label{sec:zielarchitektur}
+
+\section[Abgrenzung zwischen Core und Admin-Package]{\raggedright Abgrenzung zwischen Core und Admin-Package}
+\label{sec:core-vs-admin}
+
+\section{Einbindung in die bestehende Authentifizierung}
+\label{sec:extended-guard}
+
+\section{Paketverteilung über Git-Tags}
+\label{sec:git-tags}
+
+\section{Technische Herausforderungen}
+\label{sec:herausforderungen}
